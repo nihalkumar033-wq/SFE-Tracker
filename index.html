@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SFE Team Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: #F8FAFC; }
+    input, select, textarea, button { font-family: inherit; }
+    ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: #F1F5F9; } ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useMemo } = React;
+
+const TASKS = [
+  {id:1,title:"SFE module onboarding docs",desc:"Write onboarding documentation for all new SFE team members joining Q3.",status:"done",priority:"high",owner:"Priya S.",project:"SFE Rollout",due:"2026-06-10",progress:100,created:"2026-05-20"},
+  {id:2,title:"Dashboard KPI integration",desc:"Connect real-time KPI data feeds to the analytics dashboard and validate outputs.",status:"in-progress",priority:"high",owner:"Rahul M.",project:"Analytics",due:"2026-06-30",progress:60,created:"2026-06-01"},
+  {id:3,title:"Q2 performance review deck",desc:"Prepare slide deck for Q2 SFE performance review meeting with leadership.",status:"done",priority:"medium",owner:"Sneha T.",project:"Reporting",due:"2026-06-15",progress:100,created:"2026-05-28"},
+  {id:4,title:"CRM data cleanup",desc:"Remove duplicate entries and standardize fields in the CRM for all regions.",status:"pending",priority:"medium",owner:"Arjun K.",project:"CRM",due:"2026-07-05",progress:10,created:"2026-06-10"},
+  {id:5,title:"Field rep training schedule",desc:"Coordinate Q3 training sessions across all regions and send calendar invites.",status:"in-progress",priority:"high",owner:"Divya R.",project:"Training",due:"2026-07-15",progress:35,created:"2026-06-05"},
+  {id:6,title:"Territory alignment update",desc:"Update territory boundaries based on new business rules. Blocked on legal sign-off.",status:"blocked",priority:"high",owner:"Karan V.",project:"SFE Rollout",due:"2026-06-25",progress:20,created:"2026-06-08"},
+  {id:7,title:"Monthly reporting automation",desc:"Automate monthly SFE reports using the existing data pipeline.",status:"pending",priority:"low",owner:"Priya S.",project:"Analytics",due:"2026-07-20",progress:0,created:"2026-06-12"},
+  {id:8,title:"New hire onboarding — batch 3",desc:"Set up system access and send welcome kit to 4 new hires joining July 1.",status:"pending",priority:"medium",owner:"Sneha T.",project:"HR",due:"2026-07-01",progress:5,created:"2026-06-15"},
+];
+
+const SC = {
+  pending:      {label:"Pending",     bg:"#FEF3C7",color:"#92400E",dot:"#F59E0B"},
+  "in-progress":{label:"In progress", bg:"#DBEAFE",color:"#1E40AF",dot:"#3B82F6"},
+  done:         {label:"Done",        bg:"#D1FAE5",color:"#065F46",dot:"#10B981"},
+  blocked:      {label:"Blocked",     bg:"#FEE2E2",color:"#991B1B",dot:"#EF4444"},
+};
+const PC = {
+  high:  {bg:"#FEE2E2",color:"#991B1B"},
+  medium:{bg:"#FEF3C7",color:"#92400E"},
+  low:   {bg:"#D1FAE5",color:"#065F46"},
+};
+
+const fmtDate = d => { if(!d)return"—"; const[y,m,day]=d.split("-"); return`${parseInt(day)} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][parseInt(m)-1]} ${y}`; };
+const todayStr = () => new Date().toISOString().split("T")[0];
+const isOver = t => t.status!=="done" && t.due && t.due < todayStr();
+
+function Badge({value,cfg}){
+  const c=cfg[value]||{};
+  return <span style={{fontSize:11,padding:"2px 9px",borderRadius:20,fontWeight:700,background:c.bg,color:c.color,whiteSpace:"nowrap"}}>{c.label||value}</span>;
+}
+
+function ProgressBar({value}){
+  const col = value===100?"#10B981":value>50?"#3B82F6":value>0?"#F59E0B":"#E5E7EB";
+  return <div style={{height:5,background:"#F3F4F6",borderRadius:3,overflow:"hidden",marginTop:6}}><div style={{width:`${value}%`,height:"100%",background:col,borderRadius:3,transition:"width .4s"}}/></div>;
+}
+
+function Avatar({name}){
+  const initials=(name||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+  const cols=["#3B82F6","#8B5CF6","#10B981","#F59E0B","#EF4444","#EC4899","#06B6D4"];
+  return <div style={{width:28,height:28,borderRadius:"50%",background:cols[(name||"").charCodeAt(0)%cols.length],display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800,color:"#fff",flexShrink:0}}>{initials}</div>;
+}
+
+function Modal({task,onClose,onSave}){
+  const blank={title:"",desc:"",status:"pending",priority:"medium",owner:"",project:"",due:"",progress:0};
+  const [f,setF]=useState(task||blank);
+  const s=(k,v)=>setF(p=>({...p,[k]:v}));
+  const inp=(label,key,type,ph)=>(
+    <div key={key} style={{marginBottom:13}}>
+      <label style={{fontSize:12,color:"#6B7280",display:"block",marginBottom:4,fontWeight:600}}>{label}</label>
+      {type==="textarea"
+        ?<textarea value={f[key]} onChange={e=>s(key,e.target.value)} placeholder={ph} rows={3} style={{width:"100%",fontSize:13,padding:"8px 10px",border:"1px solid #E5E7EB",borderRadius:8,resize:"vertical",fontFamily:"inherit",color:"#111827",outline:"none"}}/>
+        :<input value={f[key]} onChange={e=>s(key,type==="number"?Math.min(100,Math.max(0,parseInt(e.target.value)||0)):e.target.value)} type={type} placeholder={ph} min={type==="number"?0:undefined} max={type==="number"?100:undefined} style={{width:"100%",fontSize:13,padding:"8px 10px",border:"1px solid #E5E7EB",borderRadius:8,color:"#111827",outline:"none"}}/>}
+    </div>
+  );
+  return (
+    <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:200,padding:16}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:16,padding:"1.75rem",width:520,maxWidth:"100%",maxHeight:"90vh",overflowY:"auto",boxShadow:"0 20px 60px rgba(0,0,0,.18)"}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"1.25rem"}}>
+          <h2 style={{fontSize:17,fontWeight:800,color:"#111827"}}>{task?"Edit task":"Add new task"}</h2>
+          <button onClick={onClose} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:"#9CA3AF",lineHeight:1}}>×</button>
+        </div>
+        {inp("Task title","title","text","e.g. Finalize Q3 report")}
+        {inp("Description","desc","textarea","What needs to be done?")}
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:13}}>
+          {[["Status","status",["pending","in-progress","done","blocked"]],["Priority","priority",["high","medium","low"]]].map(([label,key,opts])=>(
+            <div key={key}>
+              <label style={{fontSize:12,color:"#6B7280",display:"block",marginBottom:4,fontWeight:600}}>{label}</label>
+              <select value={f[key]} onChange={e=>s(key,e.target.value)} style={{width:"100%",fontSize:13,padding:"8px 10px",border:"1px solid #E5E7EB",borderRadius:8,color:"#111827",background:"#fff",outline:"none"}}>
+                {opts.map(o=><option key={o} value={o}>{o.replace("-"," ").replace(/\b\w/g,c=>c.toUpperCase())}</option>)}
+              </select>
+            </div>
+          ))}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
+          {inp("Assigned to","owner","text","Team member")}
+          {inp("Project","project","text","e.g. SFE Rollout")}
+          {inp("Due date","due","date","")}
+          {inp("Progress (%)","progress","number","0")}
+        </div>
+        <div style={{display:"flex",gap:10,justifyContent:"flex-end",marginTop:16}}>
+          <button onClick={onClose} style={{padding:"8px 18px",fontSize:13,border:"1px solid #E5E7EB",borderRadius:8,cursor:"pointer",background:"#fff",color:"#374151",fontWeight:600}}>Cancel</button>
+          <button onClick={()=>{if(!f.title.trim()){alert("Please enter a task title.");return;}onSave(f);}} style={{padding:"8px 20px",fontSize:13,border:"none",borderRadius:8,cursor:"pointer",background:"#2563EB",color:"#fff",fontWeight:700}}>{task?"Save changes":"Add task"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TaskCard({task,onStatus,onEdit,onDelete}){
+  const [exp,setExp]=useState(false);
+  const over=isOver(task); const sc=SC[task.status];
+  return (
+    <div onClick={()=>setExp(e=>!e)} style={{background:"#fff",border:`1px solid ${exp?"#CBD5E1":"#F1F5F9"}`,borderRadius:12,padding:"14px 16px",cursor:"pointer",transition:"border-color .15s, box-shadow .15s",boxShadow:exp?"0 4px 16px rgba(0,0,0,.07)":"none",marginBottom:8}}>
+      <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+        <div style={{width:10,height:10,borderRadius:"50%",background:sc.dot,flexShrink:0}}/>
+        <span style={{flex:1,fontSize:14,fontWeight:700,color:"#111827",minWidth:0}}>{task.title}</span>
+        <Badge value={task.priority} cfg={PC}/>
+        <Badge value={task.status} cfg={SC}/>
+      </div>
+      <div style={{display:"flex",alignItems:"center",gap:14,marginTop:8,fontSize:12,color:"#6B7280",flexWrap:"wrap"}}>
+        <span style={{display:"flex",alignItems:"center",gap:5}}><Avatar name={task.owner}/>{task.owner||"Unassigned"}</span>
+        {task.project&&<span>📁 {task.project}</span>}
+        <span style={{color:over?"#DC2626":"#6B7280"}}>📅 {fmtDate(task.due)}{over?" · overdue":""}</span>
+        <span style={{marginLeft:"auto",fontWeight:700,color:task.progress===100?"#059669":"#374151"}}>{task.progress}%</span>
+      </div>
+      <ProgressBar value={task.progress}/>
+      {exp&&(
+        <div onClick={e=>e.stopPropagation()} style={{marginTop:14,paddingTop:14,borderTop:"1px solid #F1F5F9"}}>
+          {task.desc&&<p style={{fontSize:13,color:"#374151",marginBottom:10,lineHeight:1.6}}>{task.desc}</p>}
+          <div style={{fontSize:12,color:"#9CA3AF",marginBottom:12}}>Created {fmtDate(task.created)}</div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {task.status!=="done"&&<button onClick={()=>onStatus(task.id,"done")} style={{fontSize:12,padding:"5px 12px",borderRadius:7,border:"1px solid #A7F3D0",background:"#D1FAE5",color:"#065F46",cursor:"pointer",fontWeight:700}}>✓ Mark done</button>}
+            {task.status==="pending"&&<button onClick={()=>onStatus(task.id,"in-progress")} style={{fontSize:12,padding:"5px 12px",borderRadius:7,border:"1px solid #BFDBFE",background:"#DBEAFE",color:"#1E40AF",cursor:"pointer",fontWeight:700}}>▶ Start</button>}
+            {task.status!=="blocked"&&task.status!=="done"&&<button onClick={()=>onStatus(task.id,"blocked")} style={{fontSize:12,padding:"5px 12px",borderRadius:7,border:"1px solid #FECACA",background:"#FEE2E2",color:"#991B1B",cursor:"pointer",fontWeight:700}}>⊘ Block</button>}
+            <button onClick={()=>onEdit(task)} style={{fontSize:12,padding:"5px 12px",borderRadius:7,border:"1px solid #E5E7EB",background:"#F9FAFB",color:"#374151",cursor:"pointer",fontWeight:700}}>✎ Edit</button>
+            <button onClick={()=>onDelete(task.id)} style={{fontSize:12,padding:"5px 12px",borderRadius:7,border:"1px solid #FECACA",background:"#fff",color:"#DC2626",cursor:"pointer",fontWeight:700}}>🗑 Delete</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Timeline({tasks}){
+  const sorted=[...tasks].sort((a,b)=>(a.due||"9999")>(b.due||"9999")?1:-1);
+  const groups=sorted.reduce((acc,t)=>{const g=t.project||"Other";if(!acc[g])acc[g]=[];acc[g].push(t);return acc;},{});
+  return (
+    <div>
+      {Object.entries(groups).map(([proj,items])=>(
+        <div key={proj} style={{marginBottom:28}}>
+          <div style={{fontSize:11,fontWeight:800,color:"#6B7280",textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:14,paddingLeft:4}}>{proj}</div>
+          {items.map((t,i)=>{
+            const sc=SC[t.status]; const over=isOver(t);
+            return (
+              <div key={t.id} style={{display:"flex",gap:14,paddingBottom:18,position:"relative"}}>
+                {i<items.length-1&&<div style={{position:"absolute",left:9,top:22,bottom:0,width:2,background:"#F1F5F9"}}/>}
+                <div style={{width:20,height:20,borderRadius:"50%",background:sc.dot,flexShrink:0,marginTop:2,boxShadow:`0 0 0 4px ${sc.bg}`}}/>
+                <div style={{flex:1}}>
+                  <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+                    <span style={{fontSize:14,fontWeight:700,color:"#111827"}}>{t.title}</span>
+                    <Badge value={t.status} cfg={SC}/>
+                  </div>
+                  <div style={{fontSize:12,color:"#9CA3AF",marginTop:3,display:"flex",gap:12,flexWrap:"wrap"}}>
+                    <span>{t.owner||"Unassigned"}</span>
+                    <span style={{color:over?"#DC2626":"#9CA3AF"}}>Due {fmtDate(t.due)}{over?" · overdue":""}</span>
+                    <span style={{fontWeight:700,color:t.progress===100?"#059669":"#374151"}}>{t.progress}%</span>
+                  </div>
+                  <ProgressBar value={t.progress}/>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Members({tasks}){
+  const owners=[...new Set(tasks.map(t=>t.owner).filter(Boolean))].sort();
+  return (
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>
+      {owners.map(owner=>{
+        const mt=tasks.filter(t=>t.owner===owner);
+        const done=mt.filter(t=>t.status==="done").length;
+        const active=mt.filter(t=>t.status==="in-progress").length;
+        const over=mt.filter(t=>isOver(t)).length;
+        return (
+          <div key={owner} style={{background:"#fff",borderRadius:12,padding:"1.25rem",border:"1px solid #F1F5F9"}}>
+            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
+              <Avatar name={owner}/>
+              <div><div style={{fontSize:14,fontWeight:700,color:"#111827"}}>{owner}</div><div style={{fontSize:12,color:"#9CA3AF"}}>{mt.length} tasks</div></div>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6,marginBottom:10}}>
+              {[["Done",done,"#059669"],["Active",active,"#2563EB"],["Overdue",over,"#DC2626"]].map(([label,val,col])=>(
+                <div key={label} style={{textAlign:"center",padding:"8px 4px",background:"#F8FAFC",borderRadius:8}}>
+                  <div style={{fontSize:16,fontWeight:800,color:col}}>{val}</div>
+                  <div style={{fontSize:10,color:"#9CA3AF",textTransform:"uppercase",letterSpacing:"0.04em"}}>{label}</div>
+                </div>
+              ))}
+            </div>
+            <ProgressBar value={mt.length?Math.round((done/mt.length)*100):0}/>
+            <div style={{fontSize:11,color:"#9CA3AF",marginTop:4,textAlign:"right"}}>{mt.length?Math.round((done/mt.length)*100):0}% complete</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function App(){
+  const [tasks,setTasks]=useState(TASKS);
+  const [nid,setNid]=useState(9);
+  const [tab,setTab]=useState("tasks");
+  const [modal,setModal]=useState(null);
+  const [search,setSearch]=useState("");
+  const [fStatus,setFStatus]=useState("");
+  const [fPriority,setFPriority]=useState("");
+  const [fOwner,setFOwner]=useState("");
+  const [toast,setToast]=useState("");
+
+  const showToast=msg=>{setToast(msg);setTimeout(()=>setToast(""),2500);};
+  const owners=useMemo(()=>[...new Set(tasks.map(t=>t.owner).filter(Boolean))].sort(),[tasks]);
+  const filtered=useMemo(()=>tasks.filter(t=>{
+    if(search&&!t.title.toLowerCase().includes(search.toLowerCase())&&!(t.project||"").toLowerCase().includes(search.toLowerCase()))return false;
+    if(fStatus&&t.status!==fStatus)return false;
+    if(fPriority&&t.priority!==fPriority)return false;
+    if(fOwner&&t.owner!==fOwner)return false;
+    return true;
+  }),[tasks,search,fStatus,fPriority,fOwner]);
+
+  const stats=useMemo(()=>({
+    total:tasks.length,
+    done:tasks.filter(t=>t.status==="done").length,
+    inProgress:tasks.filter(t=>t.status==="in-progress").length,
+    pending:tasks.filter(t=>t.status==="pending").length,
+    overdue:tasks.filter(t=>isOver(t)).length,
+  }),[tasks]);
+
+  const onStatus=(id,status)=>{
+    setTasks(ts=>ts.map(t=>t.id===id?{...t,status,progress:status==="done"?100:t.progress}:t));
+    showToast(`Marked as ${status.replace("-"," ")}`);
+  };
+  const onDelete=id=>{if(window.confirm("Delete this task?")){setTasks(ts=>ts.filter(t=>t.id!==id));showToast("Task deleted");}};
+  const onSave=form=>{
+    if(modal?.id){setTasks(ts=>ts.map(t=>t.id===modal.id?{...t,...form}:t));showToast("Task updated");}
+    else{setTasks(ts=>[...ts,{...form,id:nid,created:todayStr()}]);setNid(n=>n+1);showToast("Task added");}
+    setModal(null);
+  };
+
+  const navItems=[["tasks","📋","All tasks"],["timeline","📅","Timeline"],["members","👥","Members"]];
+  const statCards=[["Total",stats.total,"#111827"],["Completed",stats.done,"#059669"],["In progress",stats.inProgress,"#2563EB"],["Overdue",stats.overdue,"#DC2626"]];
+
+  return (
+    <div style={{display:"flex",minHeight:"100vh"}}>
+      {/* Sidebar */}
+      <div style={{width:220,background:"#1E293B",display:"flex",flexDirection:"column",padding:"1.5rem 1rem",flexShrink:0,position:"sticky",top:0,height:"100vh"}}>
+        <div style={{marginBottom:"2rem"}}>
+          <div style={{fontSize:16,fontWeight:800,color:"#F1F5F9",letterSpacing:"-0.01em"}}>SFE Tracker</div>
+          <div style={{fontSize:11,color:"#64748B",marginTop:2}}>Team task management</div>
+        </div>
+        {navItems.map(([id,icon,label])=>(
+          <button key={id} onClick={()=>setTab(id)} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 12px",borderRadius:9,marginBottom:4,background:tab===id?"#334155":"transparent",color:tab===id?"#F1F5F9":"#94A3B8",fontSize:13,fontWeight:tab===id?700:400,border:"none",cursor:"pointer",width:"100%",textAlign:"left",transition:"background .15s"}}>
+            <span>{icon}</span>{label}
+          </button>
+        ))}
+        <div style={{marginTop:"auto",paddingTop:"1.5rem",borderTop:"1px solid #334155"}}>
+          <div style={{fontSize:11,color:"#64748B",fontWeight:700,marginBottom:10,textTransform:"uppercase",letterSpacing:"0.06em"}}>Quick stats</div>
+          {[["Done",stats.done,"#10B981"],["In progress",stats.inProgress,"#3B82F6"],["Pending",stats.pending,"#F59E0B"],["Overdue",stats.overdue,"#EF4444"]].map(([label,val,col])=>(
+            <div key={label} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+              <span style={{fontSize:12,color:"#94A3B8"}}>{label}</span>
+              <span style={{fontSize:13,fontWeight:800,color:col}}>{val}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Main */}
+      <div style={{flex:1,padding:"2rem",overflowY:"auto"}}>
+        <div style={{maxWidth:860,margin:"0 auto"}}>
+          {/* Header */}
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"1.5rem",flexWrap:"wrap",gap:12}}>
+            <div>
+              <h1 style={{fontSize:22,fontWeight:800,color:"#111827"}}>{tab==="tasks"?"All tasks":tab==="timeline"?"Timeline":"Team members"}</h1>
+              <p style={{fontSize:13,color:"#6B7280",marginTop:2}}>SFE team · {tasks.length} tasks total</p>
+            </div>
+            <button onClick={()=>setModal("add")} style={{display:"flex",alignItems:"center",gap:8,padding:"9px 20px",background:"#2563EB",color:"#fff",border:"none",borderRadius:9,fontSize:13,fontWeight:700,cursor:"pointer"}}>+ Add task</button>
+          </div>
+
+          {/* Stat cards */}
+          {tab==="tasks"&&(
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:12,marginBottom:"1.5rem"}}>
+              {statCards.map(([label,val,col])=>(
+                <div key={label} style={{background:"#fff",borderRadius:12,padding:"14px 16px",border:"1px solid #F1F5F9"}}>
+                  <div style={{fontSize:11,color:"#9CA3AF",fontWeight:700,textTransform:"uppercase",letterSpacing:"0.06em",marginBottom:6}}>{label}</div>
+                  <div style={{fontSize:26,fontWeight:800,color:col}}>{val}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Filters */}
+          {tab==="tasks"&&(
+            <div style={{display:"flex",gap:8,marginBottom:"1rem",flexWrap:"wrap",alignItems:"center"}}>
+              <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search tasks or projects…" style={{fontSize:13,padding:"7px 12px",border:"1px solid #E5E7EB",borderRadius:8,width:210,outline:"none",color:"#111827"}}/>
+              {[
+                [fStatus,setFStatus,[["pending","Pending"],["in-progress","In progress"],["done","Done"],["blocked","Blocked"]],"All statuses"],
+                [fPriority,setFPriority,[["high","High"],["medium","Medium"],["low","Low"]],"All priorities"],
+                [fOwner,setFOwner,owners.map(o=>[o,o]),"All members"],
+              ].map(([val,set,opts,ph],i)=>(
+                <select key={i} value={val} onChange={e=>set(e.target.value)} style={{fontSize:13,padding:"7px 10px",border:"1px solid #E5E7EB",borderRadius:8,background:"#fff",color:val?"#111827":"#9CA3AF",height:34,cursor:"pointer",outline:"none"}}>
+                  <option value="">{ph}</option>
+                  {opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}
+                </select>
+              ))}
+              {(search||fStatus||fPriority||fOwner)&&<button onClick={()=>{setSearch("");setFStatus("");setFPriority("");setFOwner("");}} style={{fontSize:12,padding:"6px 12px",border:"1px solid #E5E7EB",borderRadius:8,background:"#fff",cursor:"pointer",color:"#6B7280"}}>✕ Clear</button>}
+            </div>
+          )}
+
+          {/* Views */}
+          {tab==="tasks"&&(
+            filtered.length===0
+              ?<div style={{textAlign:"center",padding:"3rem",color:"#9CA3AF",fontSize:14}}>No tasks match your filters.</div>
+              :filtered.map(t=><TaskCard key={t.id} task={t} onStatus={onStatus} onEdit={t=>setModal(t)} onDelete={onDelete}/>)
+          )}
+          {tab==="timeline"&&<Timeline tasks={tasks}/>}
+          {tab==="members"&&<Members tasks={tasks}/>}
+        </div>
+      </div>
+
+      {modal&&<Modal task={typeof modal==="object"&&modal?.id?modal:null} onClose={()=>setModal(null)} onSave={onSave}/>}
+
+      {toast&&<div style={{position:"fixed",bottom:24,left:"50%",transform:"translateX(-50%)",background:"#1E293B",color:"#F1F5F9",padding:"10px 20px",borderRadius:10,fontSize:13,fontWeight:700,zIndex:999,boxShadow:"0 4px 20px rgba(0,0,0,.2)",whiteSpace:"nowrap"}}>{toast}</div>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
