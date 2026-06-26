@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>SFE Ops Command Centre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:#F8FAFC;color:#0F172A;height:100vh;overflow:hidden}
+:root{
+  --navy:#0F172A;--navy2:#1E293B;--navy3:#334155;--slate:#475569;--muted:#94A3B8;--line:#E2E8F0;
+  --white:#fff;--surface:#F8FAFC;
+  --blue:#2563EB;--blue-l:#DBEAFE;--blue-t:#1E40AF;
+  --green:#059669;--green-l:#D1FAE5;--green-t:#065F46;
+  --amber:#D97706;--amber-l:#FEF3C7;--amber-t:#92400E;
+  --red:#DC2626;--red-l:#FEE2E2;--red-t:#991B1B;
+  --purple:#7C3AED;--purple-l:#EDE9FE;--purple-t:#4C1D95;
+  --teal:#0D9488;--teal-l:#CCFBF1;--teal-t:#134E4A;
+  --coral:#E11D48;--coral-l:#FFE4E6;
+}
+.shell{display:flex;height:100vh}
+.sidebar{width:64px;background:var(--navy2);display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:4px;flex-shrink:0;overflow-y:auto}
+.logo{width:36px;height:36px;background:var(--blue);border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:800;margin-bottom:10px;flex-shrink:0}
+.nav-btn{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:19px;cursor:pointer;border:none;background:transparent;transition:background .15s,color .15s;flex-shrink:0;position:relative}
+.nav-btn:hover,.nav-btn.active{background:var(--navy3);color:#fff}
+.nav-tip{position:absolute;left:52px;background:var(--navy);color:#fff;font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:999}
+.nav-btn:hover .nav-tip{opacity:1}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.topbar{height:54px;background:var(--white);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:10px;flex-shrink:0}
+.topbar-title{font-size:15px;font-weight:800;color:var(--navy);flex:1}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.notif-wrap{position:relative}
+.notif-badge{position:absolute;top:-3px;right:-3px;background:var(--red);color:#fff;font-size:9px;font-weight:800;width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.content{flex:1;overflow-y:auto;padding:20px 22px;background:var(--surface)}
+.section{display:none}.section.active{display:block}
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px;gap:12px;flex-wrap:wrap}
+.page-title{font-size:20px;font-weight:800;color:var(--navy)}
+.page-sub{font-size:12px;color:var(--muted);margin-top:3px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;border:none;transition:opacity .15s}
+.btn-primary{background:var(--blue);color:#fff}.btn-primary:hover{opacity:.85}
+.btn-ghost{background:var(--white);color:var(--slate);border:1px solid var(--line)}.btn-ghost:hover{background:var(--line)}
+.btn-sm{padding:5px 11px;font-size:12px}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:18px}
+.stat-card{background:var(--white);border-radius:12px;padding:14px 16px;border:1px solid var(--line)}
+.stat-label{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px}
+.stat-val{font-size:26px;font-weight:800;color:var(--navy);line-height:1.1}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:4px}
+.stat-sub.up{color:var(--green)}.stat-sub.down{color:var(--red)}.stat-sub.warn{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.card{background:var(--white);border-radius:12px;border:1px solid var(--line);padding:16px}
+.card-title{font-size:13px;font-weight:700;color:var(--navy);margin-bottom:12px;display:flex;align-items:center;gap:7px}
+.tag{display:inline-flex;align-items:center;font-size:10px;font-weight:800;padding:2px 8px;border-radius:20px;white-space:nowrap}
+.tag-blue{background:var(--blue-l);color:var(--blue-t)}
+.tag-green{background:var(--green-l);color:var(--green-t)}
+.tag-amber{background:var(--amber-l);color:var(--amber-t)}
+.tag-red{background:var(--red-l);color:var(--red-t)}
+.tag-purple{background:var(--purple-l);color:var(--purple-t)}
+.tag-teal{background:var(--teal-l);color:var(--teal-t)}
+.tag-gray{background:#F1F5F9;color:var(--slate)}
+.row-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.row-item:last-child{border-bottom:none}
+.row-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.row-label{font-size:13px;font-weight:600;color:var(--navy);flex:1}
+.pbar-wrap{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:4px}
+.pbar{height:100%;border-radius:3px;transition:width .5s}
+.query-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;margin-bottom:6px;background:var(--surface);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s;user-select:none}
+.query-row:hover{border-color:var(--blue);background:var(--blue-l)}
+.q-title{font-size:13px;font-weight:600;color:var(--navy)}
+.priority-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.matrix-grid{display:grid;gap:6px}
+.matrix-row{display:grid;gap:5px;align-items:center}
+.matrix-header{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;text-align:center;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.matrix-label{font-size:12px;font-weight:700;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.matrix-cell{height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;cursor:pointer;transition:opacity .15s,transform .1s;border:1px solid transparent;user-select:none}
+.matrix-cell:hover{opacity:.8;transform:scale(1.04)}
+.cell-done{background:var(--green-l);color:var(--green-t);border-color:#A7F3D0}
+.cell-prog{background:var(--blue-l);color:var(--blue-t);border-color:#BFDBFE}
+.cell-pend{background:var(--amber-l);color:var(--amber-t);border-color:#FDE68A}
+.cell-na{background:#F1F5F9;color:var(--muted);border-color:var(--line)}
+.cell-block{background:var(--red-l);color:var(--red-t);border-color:#FECACA}
+.stage-num{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0}
+.stage-done{background:var(--green-l);color:var(--green-t)}
+.stage-active{background:var(--blue);color:#fff}
+.stage-pend{background:var(--line);color:var(--muted)}
+.onboard-stage{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.onboard-stage:last-child{border-bottom:none}
+.stage-title{font-size:13px;font-weight:700;color:var(--navy)}
+.stage-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.act-item{display:flex;align-items:flex-start;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)}
+.act-item:last-child{border-bottom:none}
+.act-av{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;flex-shrink:0;color:#fff}
+.act-text{font-size:12px;color:var(--navy);flex:1;line-height:1.5}
+.act-time{font-size:10px;color:var(--muted);white-space:nowrap}
+.kpi-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.kpi-row:last-child{border-bottom:none}
+.kpi-name{font-size:12px;font-weight:600;color:var(--navy);flex:1}
+.kpi-val{font-size:13px;font-weight:800;color:var(--navy)}
+.sel-tabs{display:flex;gap:5px;margin-bottom:14px;flex-wrap:wrap}
+.sel-tab{padding:5px 13px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--line);color:var(--slate);background:var(--white);transition:all .15s}
+.sel-tab.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.target-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.target-tbl th{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:6px 8px;text-align:left;border-bottom:2px solid var(--line);white-space:nowrap}
+.target-tbl td{padding:9px 8px;border-bottom:1px solid var(--line);color:var(--navy);vertical-align:middle}
+.target-tbl tr:last-child td{border-bottom:none}
+.target-tbl tr:hover td{background:var(--surface)}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:500;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--white);border-radius:16px;padding:24px;width:500px;max-width:100%;max-height:88vh;overflow-y:auto;box-shadow:0 24px 64px rgba(0,0,0,.18)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.modal-title{font-size:16px;font-weight:800;color:var(--navy)}
+.close-btn{background:none;border:none;font-size:22px;cursor:pointer;color:var(--muted);line-height:1;padding:2px}
+.close-btn:hover{color:var(--navy)}
+.form-group{margin-bottom:12px}
+.form-label{font-size:12px;font-weight:700;color:var(--slate);display:block;margin-bottom:4px}
+.form-control{width:100%;padding:8px 11px;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--navy);font-family:'Inter',system-ui,sans-serif;outline:none;background:var(--white)}
+.form-control:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy2);color:#fff;padding:10px 20px;border-radius:10px;font-size:13px;font-weight:700;display:none;white-space:nowrap;z-index:900;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.toast.show{display:block;animation:slideup .3s ease}
+@keyframes slideup{from{opacity:0;transform:translateX(-50%) translateY(12px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="logo">SF</div>
+    <button class="nav-btn active" onclick="nav('overview',this)"><i class="ti ti-layout-dashboard"></i><span class="nav-tip">Overview</span></button>
+    <button class="nav-btn" onclick="nav('queries',this)"><i class="ti ti-message-question"></i><span class="nav-tip">TM Queries</span></button>
+    <button class="nav-btn" onclick="nav('adhoc',this)"><i class="ti ti-bolt"></i><span class="nav-tip">Adhoc Requests</span></button>
+    <button class="nav-btn" onclick="nav('matrix',this)"><i class="ti ti-table"></i><span class="nav-tip">Exec Matrix</span></button>
+    <button class="nav-btn" onclick="nav('review',this)"><i class="ti ti-chart-bar"></i><span class="nav-tip">IBEM Review</span></button>
+    <button class="nav-btn" onclick="nav('onboard',this)"><i class="ti ti-user-plus"></i><span class="nav-tip">SR Onboarding</span></button>
+    <button class="nav-btn" onclick="nav('targets',this)"><i class="ti ti-target"></i><span class="nav-tip">Target Loading</span></button>
+    <div style="margin-top:auto">
+      <button class="nav-btn" onclick="openModal('add')" title="Add task"><i class="ti ti-plus"></i><span class="nav-tip">Add task</span></button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">SFE Ops Command Centre</div>
+      <div class="live-dot"></div>
+      <span style="font-size:11px;color:var(--green);font-weight:800">LIVE</span>
+      <div class="notif-wrap">
+        <button class="nav-btn" style="color:var(--slate)" onclick="showToast('3 items need your attention')"><i class="ti ti-bell" style="font-size:18px"></i></button>
+        <div class="notif-badge" id="notif-count">3</div>
+      </div>
+      <div class="avatar" title="SFE Team">RS</div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- ── OVERVIEW ── -->
+      <div class="section active" id="sec-overview">
+        <div class="page-header">
+          <div><div class="page-title">Good morning, SFE Team 👋</div><div class="page-sub" id="ov-date"></div></div>
+          <button class="btn btn-primary" onclick="openModal('add')"><i class="ti ti-plus"></i> New task</button>
+        </div>
+        <div class="stat-grid" id="stat-grid"></div>
+        <div class="grid2">
+          <div class="card"><div class="card-title"><i class="ti ti-activity" style="color:var(--blue)"></i>Work stream health</div><div id="stream-health"></div></div>
+          <div class="card"><div class="card-title"><i class="ti ti-clock" style="color:var(--amber)"></i>Live activity feed</div><div id="activity-feed"></div></div>
+        </div>
+        <div class="grid3">
+          <div class="card"><div class="card-title"><i class="ti ti-urgent" style="color:var(--red)"></i>Overdue items</div><div id="overdue-list"></div></div>
+          <div class="card"><div class="card-title"><i class="ti ti-calendar-event" style="color:var(--teal)"></i>Due today</div><div id="due-today-list"></div></div>
+          <div class="card"><div class="card-title"><i class="ti ti-chart-pie" style="color:var(--purple)"></i>Completion by stream</div><div style="position:relative;height:160px;margin-top:4px"><canvas id="pieChart" role="img" aria-label="Pie chart showing completion rate per work stream">Work stream completion percentages.</canvas></div></div>
+        </div>
+      </div>
+
+      <!-- ── TM QUERIES ── -->
+      <div class="section" id="sec-queries">
+        <div class="page-header">
+          <div><div class="page-title">Daily TM queries</div><div class="page-sub">Territory manager data requests — track, respond, close</div></div>
+          <button class="btn btn-primary" onclick="openModal('query')"><i class="ti ti-plus"></i> Log query</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">Total today</div><div class="stat-val" id="q-total">0</div></div>
+          <div class="stat-card"><div class="stat-label">Pending</div><div class="stat-val" id="q-pend" style="color:var(--amber)">0</div><div class="stat-sub warn">need response</div></div>
+          <div class="stat-card"><div class="stat-label">In progress</div><div class="stat-val" id="q-prog" style="color:var(--blue)">0</div></div>
+          <div class="stat-card"><div class="stat-label">Resolved</div><div class="stat-val" id="q-res" style="color:var(--green)">0</div><div class="stat-sub up">today</div></div>
+          <div class="stat-card"><div class="stat-label">SLA: avg resolve</div><div class="stat-val" id="q-avg" style="font-size:18px">2.4h</div><div class="stat-sub">target: 4h</div></div>
+        </div>
+        <div class="sel-tabs" id="q-filter">
+          <div class="sel-tab active" onclick="filterQ('all',this)">All</div>
+          <div class="sel-tab" onclick="filterQ('pending',this)">Pending</div>
+          <div class="sel-tab" onclick="filterQ('in-progress',this)">In progress</div>
+          <div class="sel-tab" onclick="filterQ('resolved',this)">Resolved</div>
+        </div>
+        <div class="card" style="padding:12px"><div id="query-list"></div></div>
+      </div>
+
+      <!-- ── ADHOC ── -->
+      <div class="section" id="sec-adhoc">
+        <div class="page-header">
+          <div><div class="page-title">Adhoc data requests</div><div class="page-sub">One-off data pulls, custom reports, extracts</div></div>
+          <button class="btn btn-primary" onclick="openModal('adhoc')"><i class="ti ti-plus"></i> New request</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">Open requests</div><div class="stat-val" id="a-open" style="color:var(--blue)">0</div></div>
+          <div class="stat-card"><div class="stat-label">High priority</div><div class="stat-val" id="a-high" style="color:var(--red)">0</div></div>
+          <div class="stat-card"><div class="stat-label">Completed</div><div class="stat-val" id="a-done" style="color:var(--green)">0</div></div>
+          <div class="stat-card"><div class="stat-label">Backlog</div><div class="stat-val" id="a-back" style="color:var(--amber)">0</div></div>
+        </div>
+        <div style="position:relative;height:180px;margin-bottom:14px"><canvas id="adhocChart" role="img" aria-label="Bar chart showing 7-day adhoc request volume">7-day volume trend.</canvas></div>
+        <div class="card" style="padding:12px"><div id="adhoc-list"></div></div>
+      </div>
+
+      <!-- ── MATRIX ── -->
+      <div class="section" id="sec-matrix">
+        <div class="page-header">
+          <div><div class="page-title">Weekly execution matrix</div><div class="page-sub">Week 26, June 2026 — click any cell to cycle its status</div></div>
+          <button class="btn btn-ghost btn-sm" onclick="renderMatrix()"><i class="ti ti-refresh"></i> Refresh</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">Done</div><div class="stat-val" style="color:var(--green)" id="m-done">0</div></div>
+          <div class="stat-card"><div class="stat-label">In progress</div><div class="stat-val" style="color:var(--blue)" id="m-prog">0</div></div>
+          <div class="stat-card"><div class="stat-label">Pending</div><div class="stat-val" style="color:var(--amber)" id="m-pend">0</div></div>
+          <div class="stat-card"><div class="stat-label">Blocked</div><div class="stat-val" style="color:var(--red)" id="m-block">0</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><i class="ti ti-table" style="color:var(--blue)"></i>Team delivery matrix</div>
+          <div class="matrix-grid" id="matrix-grid"></div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">
+            <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--slate)"><span style="width:12px;height:12px;background:var(--green-l);border:1px solid #A7F3D0;border-radius:3px;display:inline-block"></span>Done</span>
+            <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--slate)"><span style="width:12px;height:12px;background:var(--blue-l);border:1px solid #BFDBFE;border-radius:3px;display:inline-block"></span>In progress</span>
+            <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--slate)"><span style="width:12px;height:12px;background:var(--amber-l);border:1px solid #FDE68A;border-radius:3px;display:inline-block"></span>Pending</span>
+            <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--slate)"><span style="width:12px;height:12px;background:var(--red-l);border:1px solid #FECACA;border-radius:3px;display:inline-block"></span>Blocked</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── IBEM ── -->
+      <div class="section" id="sec-review">
+        <div class="page-header">
+          <div><div class="page-title">Indian business execution review</div><div class="page-sub">Monthly IBEM — June 2026 · Review date: 30 Jun</div></div>
+          <button class="btn btn-primary" onclick="openModal('review')"><i class="ti ti-plus"></i> Add item</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">Review in</div><div class="stat-val" style="font-size:18px;color:var(--amber)">4 days</div><div class="stat-sub warn">30 Jun 2026</div></div>
+          <div class="stat-card"><div class="stat-label">Slides ready</div><div class="stat-val" id="ibem-slides" style="color:var(--green)">0</div></div>
+          <div class="stat-card"><div class="stat-label">Data validated</div><div class="stat-val" id="ibem-data" style="color:var(--blue)">0%</div></div>
+          <div class="stat-card"><div class="stat-label">Overall prep</div><div class="stat-val" id="ibem-prep" style="color:var(--purple)">0%</div></div>
+        </div>
+        <div class="grid2">
+          <div class="card"><div class="card-title"><i class="ti ti-checklist" style="color:var(--blue)"></i>Preparation checklist <span style="margin-left:auto" id="ibem-progress-tag"></span></div><div id="ibem-checklist"></div></div>
+          <div class="card"><div class="card-title"><i class="ti ti-chart-line" style="color:var(--green)"></i>KPI snapshot — June</div><div id="ibem-kpis"></div></div>
+        </div>
+      </div>
+
+      <!-- ── SR ONBOARDING ── -->
+      <div class="section" id="sec-onboard">
+        <div class="page-header">
+          <div><div class="page-title">New SR onboarding</div><div class="page-sub">Sales rep onboarding pipeline — current batch</div></div>
+          <button class="btn btn-primary" onclick="openModal('onboard')"><i class="ti ti-user-plus"></i> Add SR</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">Active onboards</div><div class="stat-val" style="color:var(--blue)" id="sr-active">0</div></div>
+          <div class="stat-card"><div class="stat-label">Completed</div><div class="stat-val" style="color:var(--green)" id="sr-done">0</div></div>
+          <div class="stat-card"><div class="stat-label">Avg days to live</div><div class="stat-val" id="sr-days">14</div></div>
+          <div class="stat-card"><div class="stat-label">Blocked</div><div class="stat-val" style="color:var(--red)" id="sr-block">0</div></div>
+        </div>
+        <div id="sr-cards" style="display:flex;flex-direction:column;gap:12px"></div>
+      </div>
+
+      <!-- ── TARGETS ── -->
+      <div class="section" id="sec-targets">
+        <div class="page-header">
+          <div><div class="page-title">Target process loading</div><div class="page-sub">Q3 2026 — quarterly target setting &amp; upload tracker</div></div>
+          <button class="btn btn-primary" onclick="openModal('target')"><i class="ti ti-upload"></i> Upload targets</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">Quarter</div><div class="stat-val" style="font-size:18px">Q3 2026</div><div class="stat-sub warn">Loading in progress</div></div>
+          <div class="stat-card"><div class="stat-label">Zones CRM loaded</div><div class="stat-val" style="color:var(--green)" id="tg-zones">0</div><div class="stat-sub">of 8 zones</div></div>
+          <div class="stat-card"><div class="stat-label">Validated</div><div class="stat-val" style="color:var(--blue)" id="tg-valid">0%</div></div>
+          <div class="stat-card"><div class="stat-label">Go-live</div><div class="stat-val" style="font-size:18px">1 Jul</div><div class="stat-sub up">5 days</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><i class="ti ti-table" style="color:var(--blue)"></i>Zone-wise loading status — click row to toggle CRM loaded</div>
+          <div style="overflow-x:auto">
+            <table class="target-tbl"><thead><tr><th>Zone</th><th>Region</th><th>SRs</th><th>Uploaded</th><th>Validated</th><th>CRM loaded</th><th>Status</th></tr></thead>
+            <tbody id="target-tbody"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /shell -->
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <div class="modal-title" id="modal-heading">Add task</div>
+      <button class="close-btn" onclick="closeModal()">&#215;</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Tabler icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css"/>
+
+<script>
+/* ── DATA ── */
+const S={
+  queries:[
+    {id:1,title:"Territory alignment discrepancy — North Mumbai",tm:"Rajesh K.",priority:"high",status:"pending",time:"09:14",type:"Territory"},
+    {id:2,title:"Missing brick codes for Pune West",tm:"Anita S.",priority:"high",status:"in-progress",time:"09:32",type:"Data"},
+    {id:3,title:"Sales data not reflecting Q2 actuals",tm:"Vivek M.",priority:"medium",status:"resolved",time:"08:45",type:"Reporting"},
+    {id:4,title:"Doctor list update — Bangalore Central",tm:"Priya R.",priority:"medium",status:"pending",time:"10:01",type:"Data"},
+    {id:5,title:"Target vs achievement mismatch",tm:"Sanjay P.",priority:"low",status:"resolved",time:"08:10",type:"Reporting"},
+    {id:6,title:"New chemist mapping request",tm:"Deepa L.",priority:"medium",status:"pending",time:"10:22",type:"Territory"},
+  ],
+  adhoc:[
+    {id:1,title:"Top 50 doctor coverage report — Q2",requestor:"Sales Head",priority:"high",status:"in-progress",due:"26 Jun",type:"Report"},
+    {id:2,title:"Brand-wise sales split by division",requestor:"Brand Team",priority:"high",status:"pending",due:"27 Jun",type:"Extract"},
+    {id:3,title:"SFE productivity analysis",requestor:"ZSM West",priority:"medium",status:"done",due:"25 Jun",type:"Analysis"},
+    {id:4,title:"Vacant territory coverage data",requestor:"HR",priority:"low",status:"pending",due:"30 Jun",type:"Data"},
+    {id:5,title:"Doctor universe expansion — Tamil Nadu",requestor:"RSM South",priority:"medium",status:"in-progress",due:"28 Jun",type:"Data"},
+  ],
+  matrix:{
+    members:["Rahul M.","Priya S.","Sneha T.","Arjun K.","Divya R."],
+    tasks:["Flash report","DPR upload","Brick validation","CRM sync","Doc coverage"],
+    cells:{}
+  },
+  ibem:[
+    {id:1,title:"Finalize national sales deck",owner:"Sneha T.",status:"done",cat:"Slides"},
+    {id:2,title:"Validate Q2 achievement data",owner:"Rahul M.",status:"done",cat:"Data"},
+    {id:3,title:"Brand performance slides",owner:"Arjun K.",status:"in-progress",cat:"Slides"},
+    {id:4,title:"Territory coverage analysis",owner:"Divya R.",status:"pending",cat:"Analysis"},
+    {id:5,title:"Doctor productivity KPIs",owner:"Priya S.",status:"done",cat:"Data"},
+    {id:6,title:"Action items from last IBEM",owner:"Sneha T.",status:"in-progress",cat:"Follow-up"},
+    {id:7,title:"MD presentation dry run",owner:"All",status:"pending",cat:"Prep"},
+  ],
+  srs:[
+    {id:1,name:"Amit Sharma",zone:"North",joinDate:"2 Jun",stage:4,stages:["Offer","System access","Training","Field shadow","Go live"],blocked:false},
+    {id:2,name:"Kavita Nair",zone:"South",joinDate:"10 Jun",stage:2,stages:["Offer","System access","Training","Field shadow","Go live"],blocked:true},
+    {id:3,name:"Rohan Desai",zone:"West",joinDate:"15 Jun",stage:3,stages:["Offer","System access","Training","Field shadow","Go live"],blocked:false},
+    {id:4,name:"Sunita Verma",zone:"East",joinDate:"1 Jun",stage:5,stages:["Offer","System access","Training","Field shadow","Go live"],blocked:false},
+  ],
+  targets:[
+    {zone:"North",region:"Delhi NCR",srs:18,uploaded:true,validated:true,crm:true},
+    {zone:"North",region:"UP & Bihar",srs:24,uploaded:true,validated:false,crm:false},
+    {zone:"West",region:"Mumbai",srs:20,uploaded:true,validated:true,crm:true},
+    {zone:"West",region:"Pune & Nashik",srs:15,uploaded:false,validated:false,crm:false},
+    {zone:"South",region:"Bangalore",srs:16,uploaded:true,validated:true,crm:false},
+    {zone:"South",region:"Chennai",srs:14,uploaded:false,validated:false,crm:false},
+    {zone:"East",region:"Kolkata",srs:12,uploaded:true,validated:true,crm:true},
+    {zone:"Central",region:"MP & CG",srs:10,uploaded:false,validated:false,crm:false},
+  ],
+  activity:[
+    {user:"Rahul M.",col:"#2563EB",text:"Resolved TM query: Territory discrepancy — Pune",time:"2m ago"},
+    {user:"Sneha T.",col:"#7C3AED",text:"Uploaded brand slides for IBEM deck",time:"8m ago"},
+    {user:"Arjun K.",col:"#059669",text:"Completed CRM sync — matrix updated",time:"15m ago"},
+    {user:"Divya R.",col:"#D97706",text:"SR Kavita Nair flagged as blocked at stage 2",time:"24m ago"},
+    {user:"Priya S.",col:"#DC2626",text:"Q3 targets uploaded for Mumbai zone",time:"31m ago"},
+  ]
+};
+
+const PCOL={high:"var(--red)",medium:"var(--amber)",low:"var(--green)"};
+const STATCFG={done:{cls:"cell-done",label:"Done"},"in-progress":{cls:"cell-prog",label:"Active"},pending:{cls:"cell-pend",label:"Pending"},na:{cls:"cell-na",label:"N/A"},blocked:{cls:"cell-block",label:"Blocked"}};
+const CYCLE={done:"in-progress","in-progress":"pending",pending:"blocked",blocked:"done",na:"done"};
+
+function initMatrix(){
+  const preset=["done","in-progress","pending","done","in-progress","pending","done","in-progress","blocked","done","pending","done","in-progress","done","pending","done","in-progress","pending","done","in-progress","done","blocked","pending","done","in-progress"];
+  let i=0;
+  S.matrix.members.forEach(m=>S.matrix.tasks.forEach(t=>{S.matrix.cells[m+'|'+t]=preset[i++]||"pending";}));
+}
+initMatrix();
+
+/* ── NAV ── */
+function nav(page,btn){
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('sec-'+page).classList.add('active');
+  const titles={overview:'SFE Ops Command Centre',queries:'Daily TM queries',adhoc:'Adhoc data requests',matrix:'Weekly execution matrix',review:'IBEM — June 2026',onboard:'New SR onboarding',targets:'Q3 target loading'};
+  document.getElementById('topbar-title').textContent=titles[page]||page;
+  const renders={overview:renderOverview,queries:renderQueries,adhoc:renderAdhoc,matrix:renderMatrix,review:renderIBEM,onboard:renderOnboard,targets:renderTargets};
+  if(renders[page])renders[page]();
+}
+
+/* ── OVERVIEW ── */
+function renderOverview(){
+  document.getElementById('ov-date').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const pq=S.queries.filter(q=>q.status==='pending').length;
+  const pa=S.adhoc.filter(a=>a.status!=='done').length;
+  const sr=S.srs.filter(s=>s.stage<s.stages.length).length;
+  const tg=S.targets.filter(t=>!t.crm).length;
+  const ibemPct=Math.round(S.ibem.filter(i=>i.status==='done').length/S.ibem.length*100);
+  const mxPct=Math.round(Object.values(S.matrix.cells).filter(c=>c==='done').length/Object.values(S.matrix.cells).length*100);
+  document.getElementById('stat-grid').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Open TM queries</div><div class="stat-val" style="color:${pq>2?'var(--red)':'var(--amber)'}">${pq}</div><div class="stat-sub warn">need response</div></div>
+    <div class="stat-card"><div class="stat-label">Adhoc backlog</div><div class="stat-val" style="color:var(--blue)">${pa}</div><div class="stat-sub">active requests</div></div>
+    <div class="stat-card"><div class="stat-label">SRs onboarding</div><div class="stat-val" style="color:var(--purple)">${sr}</div><div class="stat-sub">in pipeline</div></div>
+    <div class="stat-card"><div class="stat-label">Target zones pending</div><div class="stat-val" style="color:${tg>2?'var(--red)':'var(--green)'}">${tg}</div><div class="stat-sub warn">CRM load pending</div></div>
+    <div class="stat-card"><div class="stat-label">IBEM prep</div><div class="stat-val" style="color:var(--teal)">${ibemPct}%</div><div class="stat-sub">30 Jun review</div></div>
+    <div class="stat-card"><div class="stat-label">Matrix health</div><div class="stat-val" style="color:var(--green)">${mxPct}%</div><div class="stat-sub up">tasks done</div></div>`;
+
+  const streams=[
+    {label:"TM queries",done:S.queries.filter(q=>q.status==='resolved').length,total:S.queries.length,col:"#2563EB"},
+    {label:"Adhoc requests",done:S.adhoc.filter(a=>a.status==='done').length,total:S.adhoc.length,col:"#7C3AED"},
+    {label:"Exec matrix",done:Object.values(S.matrix.cells).filter(c=>c==='done').length,total:Object.values(S.matrix.cells).length,col:"#059669"},
+    {label:"IBEM prep",done:S.ibem.filter(i=>i.status==='done').length,total:S.ibem.length,col:"#D97706"},
+    {label:"SR onboarding",done:S.srs.filter(s=>s.stage>=s.stages.length).length,total:S.srs.length,col:"#DC2626"},
+    {label:"Target loading",done:S.targets.filter(t=>t.crm).length,total:S.targets.length,col:"#0D9488"},
+  ];
+  document.getElementById('stream-health').innerHTML=streams.map(s=>{
+    const pct=Math.round(s.done/s.total*100);
+    return`<div class="row-item"><div class="row-dot" style="background:${s.col}"></div><div style="flex:1"><div style="display:flex;justify-content:space-between;align-items:center"><span class="row-label">${s.label}</span><span style="font-size:12px;font-weight:800;color:${s.col}">${pct}%</span></div><div class="pbar-wrap"><div class="pbar" style="width:${pct}%;background:${s.col}"></div></div></div></div>`;
+  }).join('');
+
+  document.getElementById('activity-feed').innerHTML=S.activity.map(a=>`<div class="act-item"><div class="act-av" style="background:${a.col}">${a.user.split(' ').map(w=>w[0]).join('')}</div><div class="act-text"><strong>${a.user}</strong> ${a.text}</div><div class="act-time">${a.time}</div></div>`).join('');
+
+  document.getElementById('overdue-list').innerHTML=[
+    {label:"TM query: Pune West brick codes",stream:"TM Query",col:"var(--red)"},
+    {label:"Adhoc: Top 50 doctor report",stream:"Adhoc",col:"var(--amber)"},
+  ].map(o=>`<div class="row-item"><div class="row-dot" style="background:${o.col}"></div><div><div class="row-label">${o.label}</div><span class="tag tag-red" style="font-size:10px">${o.stream}</span></div></div>`).join('');
+
+  document.getElementById('due-today-list').innerHTML=[
+    {label:"Flash report upload",stream:"Matrix"},
+    {label:"IBEM: MD dry run prep",stream:"IBEM"},
+    {label:"SR system access — Kavita",stream:"Onboarding"},
+  ].map(o=>`<div class="row-item"><div class="row-dot" style="background:var(--blue)"></div><div><div class="row-label">${o.label}</div><span class="tag tag-blue" style="font-size:10px">${o.stream}</span></div></div>`).join('');
+
+  const existing=Chart.getChart('pieChart');if(existing)existing.destroy();
+  new Chart(document.getElementById('pieChart'),{type:'doughnut',data:{
+    labels:streams.map(s=>s.label),
+    datasets:[{data:streams.map(s=>Math.round(s.done/s.total*100)),backgroundColor:streams.map(s=>s.col),borderWidth:3,borderColor:'#ffffff'}]
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed}%`}}},cutout:'62%'}});
+}
+
+/* ── TM QUERIES ── */
+let qFilter='all';
+function filterQ(f,el){qFilter=f;document.querySelectorAll('#q-filter .sel-tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');renderQueries();}
+function renderQueries(){
+  const list=qFilter==='all'?S.queries:S.queries.filter(q=>q.status===qFilter);
+  document.getElementById('q-total').textContent=S.queries.length;
+  document.getElementById('q-pend').textContent=S.queries.filter(q=>q.status==='pending').length;
+  document.getElementById('q-prog').textContent=S.queries.filter(q=>q.status==='in-progress').length;
+  document.getElementById('q-res').textContent=S.queries.filter(q=>q.status==='resolved').length;
+  document.getElementById('query-list').innerHTML=list.length?list.map(q=>`
+    <div class="query-row" onclick="cycleQueryStatus(${q.id})">
+      <div class="priority-dot" style="background:${PCOL[q.priority]}"></div>
+      <div style="flex:1;min-width:0"><div class="q-title">${q.title}</div><div style="font-size:11px;color:var(--muted);margin-top:2px">${q.tm} · ${q.time} · <span class="tag tag-gray">${q.type}</span></div></div>
+      <span class="tag ${q.status==='resolved'?'tag-green':q.status==='in-progress'?'tag-blue':'tag-amber'}" style="flex-shrink:0">${q.status}</span>
+    </div>`).join(''):'<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px">No queries in this filter</div>';
+}
+function cycleQueryStatus(id){
+  const q=S.queries.find(x=>x.id===id);
+  q.status={pending:'in-progress','in-progress':'resolved',resolved:'pending'}[q.status];
+  renderQueries();
+  S.activity.unshift({user:'You',col:'#2563EB',text:`Updated query: ${q.title.substring(0,40)}...`,time:'just now'});
+  showToast('Status updated → '+q.status);
+}
+
+/* ── ADHOC ── */
+function renderAdhoc(){
+  document.getElementById('a-open').textContent=S.adhoc.filter(a=>a.status!=='done').length;
+  document.getElementById('a-high').textContent=S.adhoc.filter(a=>a.priority==='high').length;
+  document.getElementById('a-done').textContent=S.adhoc.filter(a=>a.status==='done').length;
+  document.getElementById('a-back').textContent=S.adhoc.filter(a=>a.status==='pending').length;
+  document.getElementById('adhoc-list').innerHTML=S.adhoc.map(a=>`
+    <div class="query-row" onclick="cycleAdhoc(${a.id})">
+      <div class="priority-dot" style="background:${PCOL[a.priority]}"></div>
+      <div style="flex:1;min-width:0"><div class="q-title">${a.title}</div><div style="font-size:11px;color:var(--muted);margin-top:2px">${a.requestor} · Due ${a.due} · <span class="tag tag-gray">${a.type}</span></div></div>
+      <span class="tag ${a.status==='done'?'tag-green':a.status==='in-progress'?'tag-blue':'tag-amber'}" style="flex-shrink:0">${a.status}</span>
+    </div>`).join('');
+  const ex=Chart.getChart('adhocChart');if(ex)ex.destroy();
+  new Chart(document.getElementById('adhocChart'),{type:'bar',data:{
+    labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+    datasets:[
+      {label:'New',data:[3,5,2,7,4,1,2],backgroundColor:'#DBEAFE',borderColor:'#2563EB',borderWidth:1.5,borderRadius:4},
+      {label:'Resolved',data:[2,4,3,5,3,1,1],backgroundColor:'#D1FAE5',borderColor:'#059669',borderWidth:1.5,borderRadius:4}
+    ]
+  },options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{autoSkip:false}},y:{grid:{color:'#F1F5F9'},ticks:{stepSize:2}}}}});
+}
+function cycleAdhoc(id){const a=S.adhoc.find(x=>x.id===id);a.status={pending:'in-progress','in-progress':'done',done:'pending'}[a.status];renderAdhoc();showToast('Request updated → '+a.status);}
+
+/* ── MATRIX ── */
+function renderMatrix(){
+  const cells=S.matrix.cells;const vals=Object.values(cells);
+  document.getElementById('m-done').textContent=vals.filter(c=>c==='done').length;
+  document.getElementById('m-prog').textContent=vals.filter(c=>c==='in-progress').length;
+  document.getElementById('m-pend').textContent=vals.filter(c=>c==='pending').length;
+  document.getElementById('m-block').textContent=vals.filter(c=>c==='blocked').length;
+  const cols=`grid-template-columns:130px repeat(${S.matrix.tasks.length},1fr)`;
+  let html=`<div class="matrix-row" style="${cols}"><div></div>${S.matrix.tasks.map(t=>`<div class="matrix-header">${t}</div>`).join('')}</div>`;
+  S.matrix.members.forEach(m=>{
+    html+=`<div class="matrix-row" style="${cols}"><div class="matrix-label">${m}</div>`;
+    S.matrix.tasks.forEach(t=>{const k=m+'|'+t;const v=cells[k]||'pending';const c=STATCFG[v];html+=`<div class="matrix-cell ${c.cls}" onclick="cycleCell('${k}')">${c.label}</div>`;});
+    html+='</div>';
+  });
+  document.getElementById('matrix-grid').innerHTML=html;
+}
+function cycleCell(k){S.matrix.cells[k]=CYCLE[S.matrix.cells[k]||'pending'];renderMatrix();showToast('Cell updated');}
+
+/* ── IBEM ── */
+function renderIBEM(){
+  const done=S.ibem.filter(i=>i.status==='done').length;
+  const slides=S.ibem.filter(i=>i.cat==='Slides');
+  const slidesDone=slides.filter(i=>i.status==='done').length;
+  const dataItems=S.ibem.filter(i=>i.cat==='Data');
+  const dataDone=dataItems.filter(i=>i.status==='done').length;
+  const pct=Math.round(done/S.ibem.length*100);
+  document.getElementById('ibem-slides').textContent=slidesDone+'/'+slides.length;
+  document.getElementById('ibem-data').textContent=Math.round(dataDone/dataItems.length*100)+'%';
+  document.getElementById('ibem-prep').textContent=pct+'%';
+  document.getElementById('ibem-progress-tag').innerHTML=`<span class="tag ${pct>=80?'tag-green':pct>=50?'tag-amber':'tag-red'}">${pct}% ready</span>`;
+  document.getElementById('ibem-checklist').innerHTML=S.ibem.map(item=>`
+    <div class="onboard-stage" onclick="cycleIBEM(${item.id})">
+      <div class="stage-num ${item.status==='done'?'stage-done':item.status==='in-progress'?'stage-active':'stage-pend'}">${item.status==='done'?'✓':item.status==='in-progress'?'›':'○'}</div>
+      <div><div class="stage-title">${item.title}</div><div class="stage-sub">${item.owner} · <span class="tag ${item.cat==='Slides'?'tag-purple':item.cat==='Data'?'tag-blue':item.cat==='Analysis'?'tag-teal':'tag-gray'}">${item.cat}</span></div></div>
+      <span class="tag ${item.status==='done'?'tag-green':item.status==='in-progress'?'tag-blue':'tag-gray'}" style="margin-left:auto;flex-shrink:0">${item.status}</span>
+    </div>`).join('');
+  document.getElementById('ibem-kpis').innerHTML=[
+    {name:"National coverage",val:"84%",change:"+2%",up:true},
+    {name:"Productive calls",val:"72%",change:"+5%",up:true},
+    {name:"Doctor visits",val:"18,240",change:"-3%",up:false},
+    {name:"Brand Rx share",val:"12.4%",change:"+0.8%",up:true},
+    {name:"New doctor adds",val:"342",change:"+12%",up:true},
+    {name:"Territory fill rate",val:"96%",change:"0%",up:null},
+  ].map(k=>`<div class="kpi-row"><div class="kpi-name">${k.name}</div><div class="kpi-val">${k.val}</div><div style="font-size:11px;font-weight:800;color:${k.up===true?'var(--green)':k.up===false?'var(--red)':'var(--muted)'}">${k.change}</div></div>`).join('');
+}
+function cycleIBEM(id){const i=S.ibem.find(x=>x.id===id);i.status={pending:'in-progress','in-progress':'done',done:'pending'}[i.status];renderIBEM();showToast('Checklist item updated');}
+
+/* ── SR ONBOARDING ── */
+function renderOnboard(){
+  document.getElementById('sr-active').textContent=S.srs.filter(s=>s.stage<s.stages.length&&!s.blocked).length;
+  document.getElementById('sr-done').textContent=S.srs.filter(s=>s.stage>=s.stages.length).length;
+  document.getElementById('sr-block').textContent=S.srs.filter(s=>s.blocked).length;
+  document.getElementById('sr-cards').innerHTML=S.srs.map(sr=>{
+    return`<div class="card">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+        <div style="width:38px;height:38px;border-radius:50%;background:var(--blue);color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">${sr.name.split(' ').map(w=>w[0]).join('')}</div>
+        <div style="flex:1"><div style="font-size:14px;font-weight:800;color:var(--navy)">${sr.name}</div><div style="font-size:11px;color:var(--muted)">${sr.zone} Zone · Joined ${sr.joinDate}</div></div>
+        <span class="tag ${sr.blocked?'tag-red':sr.stage>=sr.stages.length?'tag-green':'tag-blue'}">${sr.blocked?'Blocked':sr.stage>=sr.stages.length?'Completed':'Active'}</span>
+        ${sr.blocked?`<button class="btn btn-ghost btn-sm" onclick="unblockSR(${sr.id})">Unblock</button>`:''}
+      </div>
+      <div style="display:flex;gap:4px;margin-bottom:10px">${sr.stages.map((st,i)=>`<div style="flex:1;height:6px;border-radius:3px;background:${i<sr.stage?(sr.blocked&&i===sr.stage-1?'var(--red)':'var(--blue)'):'var(--line)'}"></div>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(${sr.stages.length},1fr);border:1px solid var(--line);border-radius:8px;overflow:hidden">
+        ${sr.stages.map((st,i)=>`<div style="padding:6px 4px;text-align:center;font-size:10px;font-weight:${i===sr.stage-1?800:400};color:${i<sr.stage?(sr.blocked&&i===sr.stage-1?'var(--red-t)':'var(--green-t)'):'var(--muted)'};background:${i<sr.stage?(sr.blocked&&i===sr.stage-1?'var(--red-l)':'var(--green-l)'):'transparent'};border-right:${i<sr.stages.length-1?'1px solid var(--line)':'none'}">${st}</div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+function unblockSR(id){const sr=S.srs.find(s=>s.id===id);sr.blocked=false;renderOnboard();showToast(sr.name+' unblocked');}
+
+/* ── TARGETS ── */
+function renderTargets(){
+  const done=S.targets.filter(t=>t.crm).length;
+  const valid=S.targets.filter(t=>t.validated).length;
+  document.getElementById('tg-zones').textContent=done;
+  document.getElementById('tg-valid').textContent=Math.round(valid/S.targets.length*100)+'%';
+  document.getElementById('target-tbody').innerHTML=S.targets.map((t,i)=>{
+    const status=t.crm?'Completed':t.validated?'CRM pending':t.uploaded?'Validating':'Not started';
+    const scls=t.crm?'tag-green':t.validated?'tag-blue':t.uploaded?'tag-amber':'tag-red';
+    return`<tr style="cursor:pointer" onclick="toggleCRM(${i})">
+      <td><strong>${t.zone}</strong></td><td>${t.region}</td><td>${t.srs}</td>
+      <td><span style="color:${t.uploaded?'var(--green)':'var(--muted)';}">${t.uploaded?'✓ Done':'— Pending'}</span></td>
+      <td><span style="color:${t.validated?'var(--green)':'var(--muted)';}">${t.validated?'✓ Done':'— Pending'}</span></td>
+      <td><span style="color:${t.crm?'var(--green)':'var(--muted)';}">${t.crm?'✓ Loaded':'— Pending'}</span></td>
+      <td><span class="tag ${scls}">${status}</span></td>
+    </tr>`;
+  }).join('');
+}
+function toggleCRM(i){
+  if(S.targets[i].uploaded){S.targets[i].validated=true;S.targets[i].crm=!S.targets[i].crm;renderTargets();showToast('Target status updated for '+S.targets[i].region);}
+  else showToast('Upload targets first before loading to CRM');
+}
+
+/* ── MODALS ── */
+const MODAL_FORMS={
+  add:`<div class="form-row"><div class="form-group"><label class="form-label">Task title</label><input class="form-control" id="m-title" placeholder="e.g. Upload flash report"/></div><div class="form-group"><label class="form-label">Work stream</label><select class="form-control" id="m-stream"><option>TM Query</option><option>Adhoc Request</option><option>Exec Matrix</option><option>IBEM</option><option>SR Onboarding</option><option>Target Loading</option></select></div></div><div class="form-row"><div class="form-group"><label class="form-label">Assigned to</label><input class="form-control" id="m-owner" placeholder="Team member name"/></div><div class="form-group"><label class="form-label">Priority</label><select class="form-control" id="m-pri"><option>High</option><option>Medium</option><option>Low</option></select></div></div><div class="form-row"><div class="form-group"><label class="form-label">Due date</label><input class="form-control" id="m-due" type="date"/></div><div class="form-group"><label class="form-label">Status</label><select class="form-control" id="m-sts"><option>Pending</option><option>In progress</option><option>Done</option></select></div></div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveTask()">Add task</button></div>`,
+  query:`<div class="form-group"><label class="form-label">Query title</label><input class="form-control" id="m-qt" placeholder="Describe the territory manager's query"/></div><div class="form-row"><div class="form-group"><label class="form-label">TM name</label><input class="form-control" id="m-qtm" placeholder="Territory manager"/></div><div class="form-group"><label class="form-label">Type</label><select class="form-control" id="m-qtyp"><option>Territory</option><option>Data</option><option>Reporting</option><option>CRM</option></select></div></div><div class="form-row"><div class="form-group"><label class="form-label">Priority</label><select class="form-control" id="m-qpri"><option>High</option><option>Medium</option><option>Low</option></select></div><div class="form-group"></div></div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveQuery()">Log query</button></div>`,
+  adhoc:`<div class="form-group"><label class="form-label">Request title</label><input class="form-control" id="m-at" placeholder="e.g. Brand-wise sales split by division"/></div><div class="form-row"><div class="form-group"><label class="form-label">Requested by</label><input class="form-control" id="m-areq" placeholder="Name or team"/></div><div class="form-group"><label class="form-label">Type</label><select class="form-control" id="m-atyp"><option>Report</option><option>Extract</option><option>Analysis</option><option>Data</option></select></div></div><div class="form-row"><div class="form-group"><label class="form-label">Due date</label><input class="form-control" id="m-adue" type="date"/></div><div class="form-group"><label class="form-label">Priority</label><select class="form-control" id="m-apri"><option>High</option><option>Medium</option><option>Low</option></select></div></div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveAdhoc()">Add request</button></div>`,
+  review:`<div class="form-group"><label class="form-label">Checklist item</label><input class="form-control" id="m-rit" placeholder="e.g. Prepare competitor analysis slide"/></div><div class="form-row"><div class="form-group"><label class="form-label">Owner</label><input class="form-control" id="m-rown" placeholder="Team member"/></div><div class="form-group"><label class="form-label">Category</label><select class="form-control" id="m-rcat"><option>Slides</option><option>Data</option><option>Analysis</option><option>Follow-up</option><option>Prep</option></select></div></div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveReview()">Add item</button></div>`,
+  onboard:`<div class="form-row"><div class="form-group"><label class="form-label">SR full name</label><input class="form-control" id="m-srn" placeholder="e.g. Arjun Singh"/></div><div class="form-group"><label class="form-label">Zone</label><select class="form-control" id="m-srz"><option>North</option><option>South</option><option>East</option><option>West</option><option>Central</option></select></div></div><div class="form-group"><label class="form-label">Joining date</label><input class="form-control" id="m-srd" type="date"/></div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveSR()">Add SR</button></div>`,
+  target:`<div style="text-align:center;padding:20px 0"><div style="font-size:40px;margin-bottom:10px">📁</div><div style="font-size:15px;font-weight:700;color:var(--navy);margin-bottom:6px">Upload target file</div><div style="font-size:13px;color:var(--muted);margin-bottom:20px">Use the table below to click rows and toggle CRM loaded status</div><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>`,
+};
+const MODAL_TITLES={add:'Add new task',query:'Log TM query',adhoc:'New adhoc request',review:'Add IBEM checklist item',onboard:'Add new SR',target:'Upload targets'};
+function openModal(type){
+  document.getElementById('modal-heading').textContent=MODAL_TITLES[type]||'Action';
+  document.getElementById('modal-body').innerHTML=MODAL_FORMS[type]||'<button class="btn btn-ghost" onclick="closeModal()">Close</button>';
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal(e){if(!e||e.target===document.getElementById('modal-overlay'))document.getElementById('modal-overlay').classList.remove('open');}
+
+function saveTask(){
+  const t=document.getElementById('m-title')?.value?.trim();
+  if(!t){alert('Please enter a task title');return;}
+  S.activity.unshift({user:'You',col:'#2563EB',text:`Added task: "${t}" to ${document.getElementById('m-stream').value}`,time:'just now'});
+  closeModal();showToast('Task added successfully');
+}
+function saveQuery(){
+  const t=document.getElementById('m-qt')?.value?.trim();
+  const tm=document.getElementById('m-qtm')?.value?.trim();
+  if(!t||!tm){alert('Please fill title and TM name');return;}
+  const now=new Date();
+  S.queries.unshift({id:Date.now(),title:t,tm,priority:document.getElementById('m-qpri').value.toLowerCase(),status:'pending',time:`${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`,type:document.getElementById('m-qtyp').value});
+  const n=document.getElementById('notif-count');n.textContent=parseInt(n.textContent)+1;
+  closeModal();renderQueries();showToast('Query logged — '+t.substring(0,30));
+}
+function saveAdhoc(){
+  const t=document.getElementById('m-at')?.value?.trim();
+  const r=document.getElementById('m-areq')?.value?.trim();
+  if(!t||!r){alert('Please fill all fields');return;}
+  const dv=document.getElementById('m-adue').value;
+  let due='TBD';
+  if(dv){const d=new Date(dv);due=`${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]}`;}
+  S.adhoc.unshift({id:Date.now(),title:t,requestor:r,priority:document.getElementById('m-apri').value.toLowerCase(),status:'pending',due,type:document.getElementById('m-atyp').value});
+  closeModal();renderAdhoc();showToast('Adhoc request added');
+}
+function saveReview(){
+  const t=document.getElementById('m-rit')?.value?.trim();
+  const o=document.getElementById('m-rown')?.value?.trim()||'TBD';
+  if(!t){alert('Please enter a checklist item');return;}
+  S.ibem.push({id:Date.now(),title:t,owner:o,status:'pending',cat:document.getElementById('m-rcat').value});
+  closeModal();renderIBEM();showToast('Checklist item added');
+}
+function saveSR(){
+  const name=document.getElementById('m-srn')?.value?.trim();
+  if(!name){alert('Please enter SR name');return;}
+  const dv=document.getElementById('m-srd').value;
+  let joinDate='Today';
+  if(dv){const d=new Date(dv);joinDate=`${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]}`;}
+  S.srs.push({id:Date.now(),name,zone:document.getElementById('m-srz').value,joinDate,stage:1,stages:["Offer","System access","Training","Field shadow","Go live"],blocked:false});
+  closeModal();renderOnboard();showToast(name+' added to onboarding pipeline');
+}
+
+/* ── TOAST ── */
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+/* ── AUTO REFRESH ── */
+setInterval(()=>{
+  const acts=['CRM data synced for Delhi zone','Brick validation completed — West','New TM query received from Chennai','IBEM slide updated','Q3 target file re-uploaded'];
+  const users=[{user:'Auto sync',col:'#475569'},{user:'System',col:'#0D9488'}];
+  if(Math.random()>.65){
+    const u=users[Math.floor(Math.random()*users.length)];
+    S.activity.unshift({...u,text:acts[Math.floor(Math.random()*acts.length)],time:'just now'});
+    if(S.activity.length>8)S.activity.pop();
+    if(document.getElementById('sec-overview').classList.contains('active'))renderOverview();
+  }
+},9000);
+
+/* ── INIT ── */
+document.getElementById('ov-date').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+renderOverview();
+</script>
+</body>
+</html>
